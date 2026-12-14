@@ -26,7 +26,7 @@ export default function LoginPage() {
 
 
       if (res?.ok && !res.error) {
-        window.location.href = '/dashboard';
+        window.location.href = new URLSearchParams(window.location.search).get('callbackUrl') === '/invest' ? '/invest' : '/dashboard';
       } else {
         alert(res?.error === 'CredentialsSignin' ? 'بيانات الدخول غير صحيحة' : 'تعذر تسجيل الدخول. حاول مرة أخرى.');
       }

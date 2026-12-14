@@ -38,6 +38,7 @@ export default function Sidebar() {
 
   const menuItems = [
     { href: '/dashboard',           icon: <LayoutDashboard size={22} />, label: 'الرئيسية' },
+    { href: '/invest', icon: <Landmark size={22} />, label: 'منصة الاستثمار' },
     { href: '/dashboard/analytics', icon: <BarChart3 size={22} />,       label: 'السيولة' },
     { href: '/dashboard/projects',  icon: <Landmark size={22} />,        label: 'الحجوزات' },
     { href: '/dashboard/messages',  icon: <MessageSquare size={22} />,   label: 'المحادثات' },
