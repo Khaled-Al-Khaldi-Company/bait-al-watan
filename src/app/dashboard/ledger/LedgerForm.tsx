@@ -19,12 +19,13 @@ const kinds = {
   ASSESSMENT: 'إثبات مستحق للهيئة',
   SETTLEMENT: 'سداد مستحق للهيئة',
   EXPENSE: 'مصروف مشروع',
+  SALE_RECEIPT: 'متحصلات بيع',
   TRANSFER: 'تحويل بين المحافظ',
   OPENING: 'رصيد افتتاحي مطابق',
 };
 const accounts: Record<string, string> = {
   WALLET: 'المحفظة', OPENING_BALANCE: 'الرصيد الافتتاحي', PROPERTY_COST: 'تكلفة الأرض',
-  AUTHORITY_PAYABLE: 'مستحقات الهيئة', PROJECT_EXPENSE: 'مصروفات المشروع',
+  AUTHORITY_PAYABLE: 'مستحقات الهيئة', PROJECT_EXPENSE: 'مصروفات المشروع', SALE_COLLECTION: 'متحصلات بيع تحت التسوية',
 };
 const fieldStyle = { display: 'grid', gap: '0.35rem' };
 const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.9rem' };
@@ -44,9 +45,11 @@ function accountLabel(account: Account, projects: Project[]) {
   return `${accounts[account.code] ?? member?.user.name ?? 'حساب شريك'} · ${account.project.name}`;
 }
 
-export default function LedgerForm({ projects }: { projects: Project[] }) {
-  const [kind, setKind] = useState<keyof typeof kinds>('CONTRIBUTION');
-  const [projectId, setProjectId] = useState(projects[0]?.id ?? '');
+type Stage = { id: string; name: string; kind: string; projectId: string; currency: string };
+
+export default function LedgerForm({ projects, stage }: { projects: Project[]; stage: Stage | null }) {
+  const [kind, setKind] = useState<keyof typeof kinds>(stage?.kind === 'SALE' ? 'SALE_RECEIPT' : stage ? 'EXPENSE' : 'CONTRIBUTION');
+  const [projectId, setProjectId] = useState(stage?.projectId ?? projects[0]?.id ?? '');
   const [reversal, setReversal] = useState<Entry | null>(null);
   const [data, setData] = useState<Snapshot | null>(null);
   const [message, setMessage] = useState('');
@@ -70,7 +73,7 @@ export default function LedgerForm({ projects }: { projects: Project[] }) {
     const fields = Object.fromEntries(new FormData(form));
     const body = reversal
       ? { kind: 'REVERSAL', description: fields.description, entryId: reversal.id }
-      : { ...fields, kind, projectId };
+      : { ...fields, kind, projectId, ...(stage ? { stageId: stage.id, currency: stage.currency } : {}) };
     const payload = JSON.stringify(body);
     if (pending.current?.payload !== payload) pending.current = { payload, requestId: crypto.randomUUID() };
     setBusy(true);
@@ -95,6 +98,9 @@ export default function LedgerForm({ projects }: { projects: Project[] }) {
   }
 
   const project = projects.find(row => row.id === projectId);
+  const availableKinds = Object.entries(kinds).filter(([key]) => stage
+    ? ['ASSESSMENT', 'SETTLEMENT', 'EXPENSE'].includes(key) || (key === 'SALE_RECEIPT' && stage.kind === 'SALE')
+    : key !== 'SALE_RECEIPT');
   return (
     <>
       <h2>أرصدة المحافظ</h2>
@@ -103,12 +109,13 @@ export default function LedgerForm({ projects }: { projects: Project[] }) {
         : <p>تظهر المحافظ عند تسجيل أول حركة لكل مشروع وعملة.</p>)}
 
       <h2>{reversal ? 'عكس قيد' : 'ترحيل قيد'}</h2>
+      {stage && <p>المرحلة: <strong>{stage.name}</strong></p>}
       {reversal && <p>{reversal.description} · <bdi>{displayMoney(reversal.amountMinor, reversal.currency)}</bdi></p>}
       <form onSubmit={submit} style={gridStyle} key={reversal?.id ?? 'entry'}>
         {!reversal && <>
-          <label style={fieldStyle}>نوع العملية<select value={kind} onChange={event => setKind(event.target.value as typeof kind)}>{Object.entries(kinds).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <label style={fieldStyle}>المشروع<select value={projectId} onChange={event => setProjectId(event.target.value)} required>{projects.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
-          <label style={fieldStyle}>العملة<select name="currency"><option>EGP</option><option>USD</option><option>SAR</option></select></label>
+          <label style={fieldStyle}>نوع العملية<select value={kind} onChange={event => setKind(event.target.value as typeof kind)}>{availableKinds.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+          <label style={fieldStyle}>المشروع<select disabled={Boolean(stage)} value={projectId} onChange={event => setProjectId(event.target.value)} required>{projects.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+          <label style={fieldStyle}>العملة<select name="currency" disabled={Boolean(stage)} defaultValue={stage?.currency ?? 'EGP'}><option>EGP</option><option>USD</option><option>SAR</option></select></label>
           <label style={fieldStyle}>المبلغ<input name="amount" inputMode="decimal" dir="ltr" pattern="[0-9]+([.][0-9]{1,2})?" required /></label>
           {kind === 'CONTRIBUTION' && <label style={fieldStyle}>الشريك<select key={projectId} name="memberId" required defaultValue=""><option value="" disabled>اختر الشريك</option>{project?.participations.map(({ user }) => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>}
           {kind === 'TRANSFER' && <label style={fieldStyle}>المشروع المستلم<select key={projectId} name="targetProjectId" required defaultValue=""><option value="" disabled>اختر المشروع</option>{projects.filter(row => row.id !== projectId).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>}

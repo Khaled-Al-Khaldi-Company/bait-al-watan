@@ -11,6 +11,7 @@ const header = z.object({
 const entryFields = header.extend({
   projectId: z.string().min(1).max(100),
   currency: z.enum(['EGP', 'USD', 'SAR']),
+  stageId: z.string().min(1).max(100).optional(),
   amount: z.string().regex(/^\d{1,13}(\.\d{1,2})?$/).refine(value => minorUnits(value) > BigInt(0)),
 });
 export const ledgerInput = z.discriminatedUnion('kind', [
@@ -19,6 +20,7 @@ export const ledgerInput = z.discriminatedUnion('kind', [
   entryFields.extend({ kind: z.literal('ASSESSMENT') }),
   entryFields.extend({ kind: z.literal('SETTLEMENT') }),
   entryFields.extend({ kind: z.literal('EXPENSE') }),
+  entryFields.extend({ kind: z.literal('SALE_RECEIPT') }),
   entryFields.extend({ kind: z.literal('TRANSFER'), targetProjectId: z.string().min(1).max(100) }),
   header.extend({ kind: z.literal('REVERSAL'), entryId: z.string().min(1).max(100) }),
 ]);
@@ -31,6 +33,7 @@ const accountCode = {
   property: 'PROPERTY_COST',
   payable: 'AUTHORITY_PAYABLE',
   expense: 'PROJECT_EXPENSE',
+  sale: 'SALE_COLLECTION',
 };
 
 export class LedgerError extends Error {
@@ -113,6 +116,8 @@ async function chooseAccounts(tx: Tx, input: Exclude<Input, { kind: 'REVERSAL' }
       return [await get(accountCode.payable), await get(accountCode.wallet)] as const;
     case 'EXPENSE':
       return [await get(accountCode.expense), await get(accountCode.wallet)] as const;
+    case 'SALE_RECEIPT':
+      return [await get(accountCode.wallet), await get(accountCode.sale)] as const;
     case 'TRANSFER': {
       if (input.targetProjectId === projectId) throw new LedgerError('اختر مشروعين مختلفين');
       const target = await tx.project.findUnique({ where: { id: input.targetProjectId }, select: { id: true } });
@@ -120,6 +125,16 @@ async function chooseAccounts(tx: Tx, input: Exclude<Input, { kind: 'REVERSAL' }
       return [await get(accountCode.wallet, target.id), await get(accountCode.wallet)] as const;
     }
   }
+}
+
+async function stagePayable(tx: Tx, stageId: string) {
+  const totals = await tx.journalEntry.groupBy({
+    by: ['kind'],
+    where: { stageId, kind: { in: ['ASSESSMENT', 'SETTLEMENT'] }, reversesId: null, reversal: null },
+    _sum: { amountMinor: true },
+  });
+  return totals.reduce((sum, total) =>
+    sum + (total.kind === 'ASSESSMENT' ? BigInt(1) : -BigInt(1)) * (total._sum.amountMinor ?? BigInt(0)), BigInt(0));
 }
 
 async function post(tx: Tx, input: Input, actorId: string, fingerprint: string) {
@@ -138,6 +153,30 @@ async function post(tx: Tx, input: Input, actorId: string, fingerprint: string) 
     }) : null;
   if (input.kind === 'REVERSAL' && !original) throw new LedgerError('القيد غير موجود', 404);
   if (original && (original.reversesId || original.reversal)) throw new LedgerError('هذا القيد لا يقبل عكسًا إضافيًا', 409);
+  if (original?.kind === 'ASSESSMENT' && original.stageId
+    && await stagePayable(tx, original.stageId) < original.amountMinor) {
+    throw new LedgerError('اعكس سداد هذه المرحلة قبل عكس إثبات المستحق', 409);
+  }
+
+
+  if (input.kind !== 'REVERSAL') {
+    if (input.kind === 'SALE_RECEIPT' && !input.stageId) {
+      throw new LedgerError('اختر مرحلة بيع لتسجيل متحصلات البيع');
+    }
+    if (input.stageId) {
+      const stage = await tx.projectStage.findFirst({
+        where: { id: input.stageId, projectId: input.projectId, currency: input.currency },
+        select: { kind: true },
+      });
+      if (!stage || !['EXPENSE', 'ASSESSMENT', 'SETTLEMENT', 'SALE_RECEIPT'].includes(input.kind)
+        || (input.kind === 'SALE_RECEIPT' && stage.kind !== 'SALE')) {
+        throw new LedgerError('المرحلة لا تطابق المشروع أو العملة أو نوع الحركة');
+      }
+      if (input.kind === 'SETTLEMENT' && await stagePayable(tx, input.stageId) < minorUnits(input.amount)) {
+        throw new LedgerError('المبلغ يتجاوز الرصيد المستحق لهذه المرحلة', 409);
+      }
+    }
+  }
 
   const [debit, credit] = input.kind === 'REVERSAL'
     ? [original!.credit, original!.debit]
@@ -154,6 +193,7 @@ async function post(tx: Tx, input: Input, actorId: string, fingerprint: string) 
     requestId: input.requestId, fingerprint, actorId, kind: input.kind,
     currency: debit.currency, description: input.description, amountMinor,
     debitId: debit.id, creditId: credit.id, reversesId: original?.id,
+    stageId: input.kind === 'REVERSAL' ? original?.stageId : input.stageId,
   } });
 }
 

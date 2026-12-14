@@ -64,6 +64,7 @@ model Project {
   chatMessages  ChatMessage[]
   transferTrackings TransferTracking[]
   ledgerAccounts LedgerAccount[]
+  lifecycleStages ProjectStage[]
 }
 
 model ProjectParticipation {
@@ -252,13 +253,49 @@ model JournalEntry {
   debitId     String
   creditId    String
   reversesId  String? @unique
+  stageId     String?
   postedAt    DateTime @default(now())
   actor       User @relation(fields: [actorId], references: [id], onDelete: Restrict)
   debit       LedgerAccount @relation("JournalDebit", fields: [debitId, currency], references: [id, currency], onDelete: Restrict)
   credit      LedgerAccount @relation("JournalCredit", fields: [creditId, currency], references: [id, currency], onDelete: Restrict)
   reverses    JournalEntry? @relation("JournalReversal", fields: [reversesId], references: [id], onDelete: Restrict)
   reversal    JournalEntry? @relation("JournalReversal")
+  stage       ProjectStage? @relation(fields: [stageId], references: [id], onDelete: Restrict)
 
   @@index([debitId, postedAt])
   @@index([creditId, postedAt])
+  @@index([stageId, postedAt])
+}
+
+
+model ProjectStage {
+  id          String @id @default(cuid())
+  projectId   String
+  kind        String
+  name        String
+  status      String
+  notes       String?
+  budgetMinor BigInt?
+  currency    String
+  targetDate  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  files       StageFile[]
+  entries     JournalEntry[]
+
+  @@index([projectId, kind, createdAt])
+}
+
+model StageFile {
+  id        String @id @default(cuid())
+  stageId   String
+  name      String
+  mediaType String
+  bytes     Bytes
+  size      Int
+  createdAt DateTime @default(now())
+  stage     ProjectStage @relation(fields: [stageId], references: [id], onDelete: Restrict)
+
+  @@index([stageId, createdAt])
 }
