@@ -69,7 +69,7 @@ export default function AnalyticsDashboard() {
          <BigStat title="السيولة بحسب السجل السابق" value={format(data.totals.liquidity)} icon={<Wallet size={32} />} color="#059669" subtitle="من الحركات المسجلة سابقًا" />
          <BigStat title="إجمالي مساهمات الشركاء" value={format(data.totals.contributions)} icon={<Users size={32} />} color="#064e3b" subtitle="رأس المال المستثمر" />
          <BigStat title="سداد الهيئة (الرسمي)" value={format(data.totals.paidToAuthority)} icon={<Landmark size={32} />} color="#1e40af" subtitle="إجمالي ما تم تحويله" />
-         <BigStat title="الالتزامات القادمة" value={format(data.totals.dueToAuthority)} icon={<TrendingDown size={32} />} color="#e11d48" subtitle="أقساط مجدولة لم تدفع" />
+         <BigStat title="الالتزامات القادمة" value={format(data.totals.dueToAuthority)} icon={<TrendingDown size={32} />} color="#e11d48" subtitle={data.totals.dueEGP.toLocaleString() + " جنيه إضافية قبل الفوائد"} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
@@ -91,7 +91,7 @@ export default function AnalyticsDashboard() {
                        <td style={{ padding: '1.2rem', fontWeight: 900, borderRadius: '16px 0 0 16px' }}>{p.name}</td>
                        <td style={{ padding: '1.2rem', color: '#059669', fontWeight: 800 }}>${p.liquidity.toLocaleString()}</td>
                        <td style={{ padding: '1.2rem', color: '#1e40af', fontWeight: 800 }}>${p.paidToAuth.toLocaleString()}</td>
-                       <td style={{ padding: '1.2rem', color: '#e11d48', fontWeight: 800, borderRadius: '0 16px 16px 0' }}>${p.dueToAuth.toLocaleString()}</td>
+                       <td style={{ padding: '1.2rem', color: '#e11d48', fontWeight: 800, borderRadius: '0 16px 16px 0' }}>${p.dueToAuth.toLocaleString()}{p.dueEGP > 0 && <div>{p.dueEGP.toLocaleString()} ج.م</div>}</td>
                     </tr>
                   ))}
                </tbody>

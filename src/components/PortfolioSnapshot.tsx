@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import styles from './PortfolioSnapshot.module.css';
 
+import { countdown } from '@/lib/countdown';
 type Summary = {
+  next: {name:string; date:string; title:string} | null;
   totals: { currency: string; balance: string; payable: string }[];
   wallets: { id: string; projectId: string; project: string; currency: string; balance: string }[];
   stageCount: number; completedStageCount: number; openObligations: number;
@@ -45,6 +47,10 @@ export default function PortfolioSnapshot({ projectId }: { projectId?: string })
     <header className={styles.header}><h2>الموقف المالي المرحّل</h2><Link href={report('wallets')}>التقرير المالي</Link></header>
     {!summary && <p role="status">{error ? 'تعذر تحميل الأرصدة الحالية.' : 'جاري تحميل الأرصدة الحالية…'}</p>}
     {summary && <>
+      {summary.next && <p role="status" style={{background:'#fff4d9',padding:12,borderRadius:10}}>
+        <Link href={report('obligations')}>أقرب استحقاق · {summary.next.name} · {summary.next.date} · {countdown(summary.next.date)}</Link>
+        <br/>{summary.next.title}
+      </p>}
       <div className={styles.metrics}>
         {summary.totals.map(row => <div key={row.currency} className={styles.metric}>
           <span>رصيد المحفظة · {row.currency}</span><strong><bdi>{value(row.balance)}</bdi></strong>

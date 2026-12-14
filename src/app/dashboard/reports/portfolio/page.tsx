@@ -1,3 +1,6 @@
+import Funding from './Funding';
+import prisma from '@/lib/prisma';
+import { countdown } from '@/lib/countdown';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { getAdminSessionId } from '@/lib/admin-session';
@@ -10,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 const sections = {
   wallets: 'أرصدة المحافظ',
-  obligations: 'المستحقات والمتابعة',
+  obligations: 'مركز الالتزامات والسيولة',
   stages: 'تكاليف المراحل والمتحصلات',
 };
 const statuses: Record<string, string> = {
@@ -19,10 +22,10 @@ const statuses: Record<string, string> = {
 };
 const kinds: Record<string, string> = {
   SALE: 'بيع', DEVELOPMENT: 'تطوير', CONSTRUCTION: 'بناء',
-  AUTHORITY_DUE: 'مستحقات الهيئة', INTERNAL_COLLECTION: 'تحصيل داخلي',
+  AUTHORITY_DUE_EGP: 'مستحقات الهيئة بالجنيه', AUTHORITY_DUE: 'مستحقات الهيئة', INTERNAL_COLLECTION: 'تحصيل داخلي',
 };
 const dateFormatter = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Asia/Riyadh', dateStyle: 'medium' });
-const dateKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' });
+const dateKey = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Riyadh', year: 'numeric', month: '2-digit', day: '2-digit' });
 const money = (amount: bigint | null) => <bdi className={amount !== null && amount < BigInt(0) ? styles.negative : undefined}>{amount === null ? '—' : reportMoney(amount)}</bdi>;
 
 function Table({ headings, children }: { headings: string[]; children: React.ReactNode }) {
@@ -38,6 +41,13 @@ export default async function PortfolioReport({ searchParams }: { searchParams: 
   const projectId = typeof searchParams.project === 'string' ? searchParams.project : undefined;
   const data = await getPortfolioReport(projectId || undefined);
   if (!data) notFound();
+  const land = 'cmod5jeuj000042zaukxdkg4o';
+  const walletProject = 'cmon2ps2i00001hcgd4p5efpo';
+  const showPlan = view === 'obligations' && (!projectId || projectId === land || projectId === walletProject);
+  const all = showPlan && projectId ? await getPortfolioReport() : data;
+  const wallet = all?.wallets.find(w=>w.projectId===walletProject && w.currency==='USD');
+  const tracking = showPlan ? await prisma.task.findUnique({where:{id:'e110-transfer-2026'},select:{isCompleted:true}}) : null;
+  const partners = showPlan ? await prisma.projectParticipation.findMany({where:{projectId:land},select:{percentage:true,user:{select:{name:true}}},orderBy:{percentage:'desc'}}) : [];
   const today = dateKey.format(new Date());
   return <>
     <div className={styles.navigation}><Sidebar /></div>
@@ -77,6 +87,10 @@ export default async function PortfolioReport({ searchParams }: { searchParams: 
       </section>}
 
       {view === 'obligations' && <>
+        {showPlan && <Funding land={land} today={today} confirmed={tracking?.isCompleted ?? null}
+          partners={partners.map(p=>({name:p.user.name || 'شريك',pct:p.percentage ?? 0}))}
+          wallet={wallet ? Number(wallet.balance)/100 : null}
+          dues={(all?.obligations ?? []).filter(o=>o.projectId===land && o.type==='AUTHORITY_DUE_EGP').map(o=>({date:o.dueDate.toISOString().slice(0,10),amount:o.amount,partial:o.status==='PARTIAL'}))} />}
         <section className={styles.panel}>
           <h2>رصيد مستحقات الهيئة في دفتر القيود</h2>
           {data.totals.length > 0 && <div className={styles.metrics}>
@@ -89,10 +103,10 @@ export default async function PortfolioReport({ searchParams }: { searchParams: 
         </section>
         <section className={styles.panel}>
           <h2>الاستحقاقات المفتوحة في سجل المتابعة</h2>
-          <p>يعرض السجل المبالغ كما أُدخلت. حقول السجل لا تحدد العملة أو قيمة الجزء المسدد.</p>
+          <p>يعرض السجل المبالغ كما أُدخلت. المبالغ الجزئية تحتاج مطابقة المتبقي. لا تُجمع عملات مختلفة.</p>
           {data.obligations.length ? <Table headings={['المشروع', 'البيان', 'النوع', 'الموعد', 'المبلغ المسجل', 'الحالة']}>
             {data.obligations.map(row => <tr key={row.id}><th scope="row">{row.project.name.trim()}</th><td>{row.title}</td><td>{kinds[row.type] ?? row.type}</td>
-              <td>{dateFormatter.format(row.dueDate)}</td><td><bdi>{row.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}</bdi></td>
+              <td>{dateFormatter.format(row.dueDate)}<small>{countdown(row.dueDate.toISOString().slice(0,10),today)}</small></td><td><bdi>{row.amount.toLocaleString('en-US', { maximumFractionDigits: 2 })}</bdi></td>
               <td>{dateKey.format(row.dueDate) < today && <strong className={styles.negative}>متأخر · </strong>}{statuses[row.status] ?? row.status}</td></tr>)}
           </Table> : <p className={styles.empty}>لا توجد استحقاقات مفتوحة مسجلة في هذا النطاق.</p>}
         </section>
