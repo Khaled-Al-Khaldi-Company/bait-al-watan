@@ -47,6 +47,7 @@ export default function InvestorDashboard() {
       <header style={{ marginBottom: '3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <div>
            <h1 style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0f172a' }}>مرحباً بك في بوابة المستثمر 👋</h1>
+           <a href="/invest" style={{color:"#0b6655",fontWeight:800}}>منصة الاستثمار وتقارير الشراكة ←</a>
            <p style={{ opacity: 0.6, fontSize: '1.1rem' }}>تابع استثماراتك، كشوف حسابك، ومستنداتك الرسمية في مكان واحد.</p>
         </div>
         <Button onClick={() => signOut()} variant="secondary" style={{ borderRadius: '14px', background: '#fee2e2', color: '#dc2626', border: 'none', padding: '0.8rem 1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800 }}>
