@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       .filter(participant => participant.percentage > 0)
       .sort((left, right) => left.userId.localeCompare(right.userId));
 
-    const partnerTransfers = [];
+    const partnerTransfers: { userId: string; amount: number }[] = [];
     if (mirrorPartners) {
       const totalPercentage = participants.reduce((sum, participant) => sum + participant.percentage, 0);
       if (Math.abs(totalPercentage - 100) > 0.011 || !participants.length) {
@@ -63,7 +63,8 @@ export async function POST(req: NextRequest) {
 
       let cumulativePercentage = 0;
       let allocatedCents = 0;
-      for (const [index, participant] of participants.entries()) {
+      for (let index = 0; index < participants.length; index++) {
+        const participant = participants[index];
         cumulativePercentage += participant.percentage;
         const cumulativeCents = index === participants.length - 1
           ? cents

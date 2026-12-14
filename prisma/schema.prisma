@@ -27,6 +27,7 @@ model User {
   activityLogs  ActivityLog[]
   tasks         Task[]    @relation("AssignedTasks")
   transferTrackings TransferTracking[]
+  journalEntries JournalEntry[]
 }
 
 model Project {
@@ -62,6 +63,7 @@ model Project {
   obligations   Obligation[]
   chatMessages  ChatMessage[]
   transferTrackings TransferTracking[]
+  ledgerAccounts LedgerAccount[]
 }
 
 model ProjectParticipation {
@@ -222,4 +224,41 @@ model TransferTracking {
 
   project          Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user             User      @relation(fields: [userId], references: [id])
+}
+
+
+model LedgerAccount {
+  id        String @id @default(cuid())
+  projectId String
+  currency  String
+  code      String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  debits    JournalEntry[] @relation("JournalDebit")
+  credits   JournalEntry[] @relation("JournalCredit")
+
+  @@unique([projectId, currency, code])
+  @@unique([id, currency])
+}
+
+model JournalEntry {
+  id          String @id @default(cuid())
+  requestId   String @unique
+  fingerprint String
+  actorId     String
+  kind        String
+  description String
+  currency    String
+  amountMinor BigInt
+  debitId     String
+  creditId    String
+  reversesId  String? @unique
+  postedAt    DateTime @default(now())
+  actor       User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  debit       LedgerAccount @relation("JournalDebit", fields: [debitId, currency], references: [id, currency], onDelete: Restrict)
+  credit      LedgerAccount @relation("JournalCredit", fields: [creditId, currency], references: [id, currency], onDelete: Restrict)
+  reverses    JournalEntry? @relation("JournalReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversal    JournalEntry? @relation("JournalReversal")
+
+  @@index([debitId, postedAt])
+  @@index([creditId, postedAt])
 }
