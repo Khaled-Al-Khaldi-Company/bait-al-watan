@@ -67,12 +67,12 @@ export default function Dashboard() {
     setLoading(true);
     Promise.all([
       fetch('/api/dashboard/stats').then(res => res.ok ? res.json() : null),
-      fetch('/api/projects').then(res => res.ok ? res.json() : []),
+
       fetch('/api/dashboard/activities').then(res => res.ok ? res.json() : [])
     ])
-    .then(([statsData, projectsData, activitiesData]) => {
-      if (statsData) setStats(statsData);
-      setProjects(projectsData || []);
+    .then(([statsData, activitiesData]) => {
+      setStats(statsData);
+      setProjects(statsData?.items || []);
       setActivities(activitiesData || []);
     })
     .catch(err => {
@@ -169,73 +169,19 @@ export default function Dashboard() {
 
         {role === 'ADMIN' && <PortfolioSnapshot />}
 
-        <h2 style={{ fontSize: '1.1rem', marginBottom: '0.65rem' }}>ملخص سجل الحركات السابق</h2>
-        {/* Row 1: Main Stats */}
-        <motion.div 
-          variants={itemVariants}
-          className="stat-grid"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.8rem', marginBottom: '0.8rem' }}
-        >
-          <StatCard
-            title="إجمالي المحفظة 💼"
-            value={`$${(stats?.totalMemberContributions || stats?.totalRecognized || 0).toLocaleString()}`}
-            icon={<Users size={20} />} color="#064e3b" trend="حجم الاستثمار"
-          />
-          <StatCard
-            title="رصيد الصندوق 💵"
-            value={`$${(stats?.cashBalance ?? ((stats?.totalRecognized || 0) - (stats?.totalPaid || 0) - (stats?.expenses || 0))).toLocaleString()}`}
-            icon={<Wallet size={20} />} color="#10b981" trend="كاش متاح"
-          />
-          <StatCard
-            title="المتبقي للهيئة"
-            value={`$${(stats?.remainingToAuthority || 0).toLocaleString()}`}
-            icon={<ArrowDownRight size={20} />} color="#f59e0b" trend="مجدولة"
-          />
-          <StatCard
-            title="المخصصة"
-            value={stats?.allocatedCount || 0}
-            icon={<CheckCircle2 size={20} />} color="#059669" trend="تم الحجز"
-          />
-        </motion.div>
-
-        {/* Row 2: Authority Payment Breakdown */}
-        <motion.div variants={itemVariants} style={{ marginBottom: '3rem' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.5rem', paddingRight: '0.3rem' }}>
-            تفاصيل سداد الهيئة
-          </div>
-          <div className="stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.8rem' }}>
-            <StatCard
-              title="مدفوع مباشر للهيئة 🏦"
-              value={`$${(stats?.totalAuthorityDirect || 0).toLocaleString()}`}
-              icon={<Building2 size={20} />} color="#3b82f6" trend="دفع مباشر"
-            />
-            <StatCard
-              title="محفظة الهيئة (مدين) 🏛️"
-              value={`$${(stats?.authorityWalletBalance ?? 0).toLocaleString()}`}
-              icon={<Landmark size={20} />} color="#8b5cf6" trend="رصيد المحفظة"
-              subtitle={`إجمالي محوّل: $${(stats?.totalLiquidityToWallet || 0).toLocaleString()}`}
-            />
-            <StatCard
-              title="معترف به رسمياً ✅"
-              value={`$${(stats?.officialPaid || stats?.totalOfficialPaid || 0).toLocaleString()}`}
-              icon={<CheckCircle2 size={20} />} color="#ef4444" trend="مسجّل بالهيئة"
-              subtitle={`إجمالي السداد: $${(stats?.totalPaidToAuthority || stats?.totalPaid || 0).toLocaleString()}`}
-            />
-          </div>
-        </motion.div>
-
+        {stats ? <h2 style={{fontSize:'1.15rem',marginBottom:16}}>تم الاستلام في {stats.received} من {projects.length} ملفات</h2> : <p role="alert">تعذر تحميل حالة المشروعات</p>}
         <div className="card-grid" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
           {/* Projects Table */}
           <motion.div variants={itemVariants}>
             <Card style={{ padding: '2.5rem', borderRadius: '24px' }}>
                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-                  <h3 style={{ fontSize: '1.4rem', fontWeight: 800 }}>أحدث الحجوزات العقارية</h3>
+                  <h3 style={{ fontSize: '1.4rem', fontWeight: 800 }}>الأراضي والمحافظ</h3>
                   <Link href="/dashboard/projects">
                     <Button variant="secondary" style={{ borderRadius: '0.8rem' }}>عرض كل الحجوزات</Button>
                   </Link>
                </div>
                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
-                  {projects.slice(0, 4).map((p: any) => (
+                  {projects.map((p: any) => (
                     <Link href={`/dashboard/projects/${p.id}`} key={p.id} style={{ textDecoration: 'none', color: 'inherit' }}>
                       <motion.div 
                         whileHover={{ x: -10, backgroundColor: 'white', borderColor: '#e2e8f0', boxShadow: '0 10px 20px rgba(0,0,0,0.05)' }}
@@ -250,19 +196,16 @@ export default function Dashboard() {
                          </div>
                          <div style={{ flex: 1 }}>
                             <h4 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.2rem' }}>{p.name}</h4>
-                            <p style={{ fontSize: '0.85rem', opacity: 0.6 }}>{p.location}</p>
+                            <p style={{ fontSize: '0.85rem', opacity: 0.6 }}>{p.receipts.join(' · ') || (p.location==='بدون'?'':p.location)}</p>
                          </div>
                          <div style={{ textAlign: 'left' }}>
-                            {!p.name.includes('محفظة') && p.totalValue > 0 && (
-                              <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>${p.totalValue?.toLocaleString()}</div>
-                            )}
-                            <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>{getStatusLabel(p.status)}</div>
+                            <div style={{ fontSize: '0.75rem', color: '#10b981', fontWeight: 700 }}>{p.received?'تم الاستلام':getStatusLabel(p.status)}</div>
                          </div>
                          <ChevronRight size={20} opacity={0.3} />
                       </motion.div>
                     </Link>
                   ))}
-                  {projects.length === 0 && <p style={{ textAlign: 'center', opacity: 0.4, padding: '2rem' }}>لا توجد حجوزات مسجلة حالياً.</p>}
+                  {stats && projects.length === 0 && <p style={{ textAlign: 'center', opacity: 0.4, padding: '2rem' }}>لا توجد حجوزات مسجلة حالياً.</p>}
                </div>
             </Card>
           </motion.div>
@@ -301,10 +244,10 @@ export default function Dashboard() {
                      {activities.map((act: any) => (
                        <NotificationItem 
                          key={act.id}
-                         title={act.title} 
-                         time={new Date(act.time).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} 
-                         color={act.color} 
-                         subtitle={act.subtitle}
+                         title={act.title || act.description}
+                         time={new Date(act.time || act.createdAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                         color={act.color || '#14644f'}
+                         subtitle={act.subtitle || act.user?.name}
                        />
                      ))}
                      {activities.length === 0 && <p style={{ textAlign: 'center', opacity: 0.4, fontSize: '0.9rem', marginTop: '2rem' }}>لا توجد أنشطة حديثة.</p>}

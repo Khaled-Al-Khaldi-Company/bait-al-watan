@@ -24,6 +24,7 @@ const kinds = {
   OPENING: 'رصيد افتتاحي مطابق',
 };
 const accounts: Record<string, string> = {
+  LEGACY_CLEARING:'تسوية الحركات السابقة', LEGACY_EXPENSE:'مصروفات تاريخية', LEGACY_TRANSIT:'مناقلات داخلية سابقة',
   WALLET: 'المحفظة', OPENING_BALANCE: 'الرصيد الافتتاحي', PROPERTY_COST: 'تكلفة الأرض',
   AUTHORITY_PAYABLE: 'مستحقات الهيئة', PROJECT_EXPENSE: 'مصروفات المشروع', SALE_COLLECTION: 'متحصلات بيع تحت التسوية',
 };
