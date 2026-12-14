@@ -1,5 +1,7 @@
 'use client';
 
+import PortfolioSnapshot from '@/components/PortfolioSnapshot';
+
 import React, { useState, useEffect } from 'react';
 import { Card, Button } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -165,6 +167,9 @@ export default function Dashboard() {
           </div>
         </motion.header>
 
+        {role === 'ADMIN' && <PortfolioSnapshot />}
+
+        <h2 style={{ fontSize: '1.1rem', marginBottom: '0.65rem' }}>ملخص سجل الحركات السابق</h2>
         {/* Row 1: Main Stats */}
         <motion.div 
           variants={itemVariants}

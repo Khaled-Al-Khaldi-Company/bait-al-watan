@@ -1,5 +1,7 @@
 'use client';
 
+import PortfolioSnapshot from '@/components/PortfolioSnapshot';
+
 import React, { useState, useEffect } from 'react';
 import { Card, Button, Badge } from '@/components/ui';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -439,6 +441,9 @@ export default function ProjectDetailsPage() {
           </div>
         </motion.div>
 
+        {(session?.user as { role?: string } | undefined)?.role === 'ADMIN' && typeof id === 'string' && <PortfolioSnapshot projectId={id} />}
+
+        <h2 style={{ fontSize: '1.1rem', marginBottom: '0.65rem' }}>بيانات الحجز والسداد في السجل السابق</h2>
         {/* Top Summary Stats */}
         <motion.div variants={itemVariants} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5rem', marginBottom: '3rem' }}>
           <CompactStat title="إجمالي القيمة" value={`$${totalValue.toLocaleString()}`} icon={<DollarSign size={20} />} color="#0f172a" />

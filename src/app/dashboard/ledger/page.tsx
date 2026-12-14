@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
@@ -30,6 +31,7 @@ export default async function LedgerPage({ searchParams }: { searchParams: { sta
       <Sidebar />
       <main dir="rtl" style={{ marginRight: 'var(--sidebar-width, 0px)', padding: 'clamp(1rem, 4vw, 3rem)', paddingBottom: '6rem' }}>
         <h1>دفتر القيود والمحافظ</h1>
+        <p><Link href={{ pathname: '/dashboard/reports/portfolio', query: { view: 'wallets', ...(stage ? { project: stage.projectId } : {}) } }}>تقرير أرصدة المحافظ</Link></p>
         <LedgerForm projects={projects} stage={stage} />
       </main>
     </>

@@ -85,6 +85,7 @@ export default function ReservationsReport() {
             <p style={{ opacity: 0.8, fontSize: '14px' }}>تاريخ الإصدار: {new Date().toLocaleDateString('ar-EG')}</p>
         </div>
 
+        <p style={{ color: '#475569', marginBottom: '0.75rem' }}>المصدر هو سجل الحركات السابق. مبالغ العملات المحوّلة تقديرية عند غياب سعر الصرف الفعلي.</p>
         <Card className="card" style={{ padding: 0, overflow: 'hidden', border: '1px solid #e2e8f0', borderRadius: '24px', background: 'white' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'right' }}>
             <thead>
