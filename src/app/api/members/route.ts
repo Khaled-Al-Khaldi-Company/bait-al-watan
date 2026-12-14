@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const user = session?.user as any;
     const role = user?.role;
     const userId = user?.id;
-    const isAdmin = role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = role === 'ADMIN';
 
     // Only Admin can list all members (Viewer is now blocked)
     if (!isAdmin) {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
 
     if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
@@ -46,8 +46,11 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { name, email, role, password } = body;
+    if (typeof password !== 'string' || password.trim().length < 8) {
+      return NextResponse.json({ error: 'أدخل كلمة مرور من 8 أحرف على الأقل' }, { status: 400 });
+    }
 
-    const hashedPassword = await hash(password || 'password123', 10);
+    const hashedPassword = await hash(password, 10);
 
     const newUser = await prisma.user.create({
       data: {
@@ -55,7 +58,8 @@ export async function POST(req: NextRequest) {
         email,
         role: role || 'MEMBER',
         password: hashedPassword
-      }
+      },
+      select: { id: true, name: true, email: true, role: true }
     });
 
     return NextResponse.json(newUser);
@@ -68,7 +72,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
 
     if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
@@ -80,13 +84,17 @@ export async function PATCH(req: NextRequest) {
 
     const updateData: any = { role, name, email };
     
-    if (password && password.trim() !== '') {
+    if (password) {
+      if (typeof password !== 'string' || password.trim().length < 8) {
+        return NextResponse.json({ error: 'أدخل كلمة مرور من 8 أحرف على الأقل' }, { status: 400 });
+      }
       updateData.password = await hash(password, 10);
     }
 
     const updatedUser = await prisma.user.update({
       where: { id },
-      data: updateData
+      data: updateData,
+      select: { id: true, name: true, email: true, role: true },
     });
 
     return NextResponse.json(updatedUser);
@@ -99,7 +107,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
 
     if (!isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });

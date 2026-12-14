@@ -4,73 +4,52 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 
 export async function POST(
-  request: Request,
-  { params }: { params: { id: string, transferId: string } }
+  _request: Request,
+  { params }: { params: { id: string; transferId: string } },
 ) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return NextResponse.json({ error: 'غير مصرح لك بالوصول' }, { status: 401 });
+    const user = session?.user as { id?: string; role?: string } | undefined;
+    if (user?.role !== 'ADMIN' || !user.id) {
+      return NextResponse.json({ error: 'صلاحية المدير مطلوبة' }, { status: 403 });
     }
-
+    const userId = user.id;
     const { id, transferId } = params;
+    const result = await prisma.$transaction(async tx => {
+      const transfer = await tx.transferTracking.findFirst({ where: { id: transferId, projectId: id } });
+      if (!transfer) return { status: 404, body: { error: 'الحوالة غير موجودة في هذا المشروع' } };
+      if (transfer.status === 'POSTED') return { status: 409, body: { error: 'تم ترحيل هذه الحوالة مسبقًا' } };
+      const receivedAmount = transfer.receivedAmount;
+      if (!transfer.referenceNumber || !transfer.arrivalDate || receivedAmount == null
+        || !Number.isFinite(receivedAmount) || receivedAmount <= 0
+        || !Number.isFinite(transfer.transferAmount) || transfer.transferAmount <= 0) {
+        return { status: 400, body: { error: 'أكمل بيانات الحوالة والمبالغ قبل الترحيل' } };
+      }
 
-    const transfer = await prisma.transferTracking.findUnique({
-      where: { id: transferId }
-    });
+      const claimed = await tx.transferTracking.updateMany({
+        where: { id: transferId, projectId: id, status: transfer.status, transactionId: null, updatedAt: transfer.updatedAt },
+        data: { status: 'POSTED' },
+      });
+      if (claimed.count !== 1) return { status: 409, body: { error: 'الحوالة تغيرت أو تم ترحيلها. حدّث الصفحة.' } };
 
-    if (!transfer) {
-      return NextResponse.json({ error: 'الحوالة غير موجودة' }, { status: 404 });
-    }
-
-    if (transfer.status === 'POSTED') {
-      return NextResponse.json({ error: 'تم ترحيل هذه الحوالة مسبقاً' }, { status: 400 });
-    }
-
-    if (!transfer.referenceNumber || !transfer.arrivalDate || !transfer.receivedAmount) {
-      return NextResponse.json({ error: 'يجب إكمال بيانات الحوالة (السويفت وتاريخ الوصول) قبل الترحيل' }, { status: 400 });
-    }
-
-    // Create the transaction and update transfer status in a transaction
-    const [transaction, updatedTransfer] = await prisma.$transaction([
-      prisma.transaction.create({
+      const transaction = await tx.transaction.create({
         data: {
-          projectId: id,
-          userId: (session.user as any).id,
-          type: 'AUTHORITY_PAYMENT',
-          amount: -Math.abs(transfer.transferAmount), // المبلغ الإجمالي المدفوع (سالب لأنه صرف)
-          officialAmount: transfer.receivedAmount, // المبلغ المعترف به من الهيئة
-          date: transfer.arrivalDate, // تاريخ الاعتماد هو تاريخ الوصول
-          purpose: transfer.reason || 'حوالة دولية (سويفت)',
-          bankName: transfer.toAccountName,
-          accountHolder: transfer.toAccountName,
-          iban: transfer.toAccountNumber,
-          transferCode: transfer.referenceNumber,
-          sharedExpense: false,
-          // note: store fees and vat in attachmentUrl temporarily or add a note field if it exists
-        }
-      }),
-      prisma.transferTracking.update({
+          projectId: id, userId, type: 'AUTHORITY_PAYMENT',
+          amount: -transfer.transferAmount, officialAmount: receivedAmount,
+          date: transfer.arrivalDate, purpose: transfer.reason || 'حوالة دولية (سويفت)',
+          bankName: transfer.toAccountName, accountHolder: transfer.toAccountName,
+          iban: transfer.toAccountNumber, transferCode: transfer.referenceNumber,
+        },
+      });
+      const updatedTransfer = await tx.transferTracking.update({
         where: { id: transferId },
-        data: {
-          status: 'POSTED',
-          transactionId: undefined // Would be nice to link it, but we can update it after or use the id directly. Since transactionId is a unique field, we'll link it.
-        }
-      })
-    ]);
-
-    // Update the transfer tracking with the created transaction ID
-    await prisma.transferTracking.update({
-      where: { id: transferId },
-      data: { transactionId: transaction.id }
+        data: { transactionId: transaction.id },
+      });
+      return { status: 200, body: { success: true, transaction, updatedTransfer } };
     });
-
-    return NextResponse.json({ success: true, transaction, updatedTransfer });
+    return NextResponse.json(result.body, { status: result.status });
   } catch (error) {
     console.error('Error posting transfer to finance:', error);
-    return NextResponse.json(
-      { error: 'حدث خطأ أثناء ترحيل الحوالة للمالية' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'حدث خطأ أثناء ترحيل الحوالة للمالية' }, { status: 500 });
   }
 }

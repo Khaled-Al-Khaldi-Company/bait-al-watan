@@ -11,7 +11,7 @@ async function handleFinanceRequest(req: NextRequest, isPatch = false) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
     
     if (!session || !isAdmin) {
       return NextResponse.json({ error: 'عذراً، هذه الصلاحية للمدراء فقط.' }, { status: 403 });
@@ -174,7 +174,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
     
     if (!session || !isAdmin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });

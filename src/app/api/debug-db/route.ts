@@ -1,9 +1,17 @@
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 import prisma from "@/lib/prisma";
 
 export const runtime = 'nodejs';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
+  const session = await getServerSession(authOptions);
+  if ((session?.user as { role?: string } | undefined)?.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+  }
   try {
     // 1. Test Prisma Connection
     const userCount = await prisma.user.count();

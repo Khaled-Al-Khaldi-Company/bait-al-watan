@@ -17,7 +17,7 @@ export async function POST(
 ) {
   try {
     const session = await getServerSession(authOptions);
-    const isAdmin = (session?.user as any)?.role === 'ADMIN' || (session?.user?.name || '').includes('مدير');
+    const isAdmin = (session?.user as any)?.role === 'ADMIN';
     
     if (!session || !isAdmin) {
       return NextResponse.json({ error: 'غير مصرح لك بالقيام بهذا الإجراء' }, { status: 403 });
