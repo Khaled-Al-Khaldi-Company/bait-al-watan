@@ -30,7 +30,7 @@ export async function loadInvestment(requested:string,period:string,quarter:bool
   const people=admin?await tx.user.findMany({select:{name:true,id:true},orderBy:{name:'asc'}}):[];
   if(!projects.length)return null;
   const ids=projects.map(p=>p.id);
-  const assets=await tx.$queryRaw<{id:string;city:string;label:string;area:string|null}[]>`select project_id as id,label,city,area::text from investment.asset where project_id in (${Prisma.join(ids)})`;
+  const assets=await tx.$queryRaw<{id:string;city:string;label:string;area:string|null;wallet:string;phase:string}[]>`select a.project_id as id,a.label,a.city,a.area::text,w.name as wallet,pr."phaseNumber" as phase from investment.asset a join public."Project" pr on pr.id=a.project_id left join public."Project" w on w.id=a.wallet_project where a.project_id in (${Prisma.join(ids)})`;
   const items=projects.map(p=>({...p,label:p.name,city:p.location,area:p.plotArea?.toString(),...assets.find(a=>a.id===p.id)}));
   const p=items.find(o=>o.id===requested)??items[0];
   const events=await tx.$queryRaw<Event[]>`select id::text,category,subject,detail,event_date::text as day,amount_minor as amount,currency,stage_id as stage,unit_id::text as unit from investment.event where project_id=${p.id} order by event_date desc,created_at desc`;
@@ -55,6 +55,7 @@ export async function loadInvestment(requested:string,period:string,quarter:bool
       cost:net('PROPERTY_COST',end)-net('PROPERTY_COST',first),expense:net('PROJECT_EXPENSE',end)-net('PROJECT_EXPENSE',first),
       sales:net('SALE_COLLECTION',first)-net('SALE_COLLECTION',end)};
   });
-  return {actor,admin,items,p,people,events,wallets,totals,first,last,end,entries:journals.filter(j=>j.day>=first&&j.day<end)};
+  const opening=await tx.$queryRaw<{name:string;partner:string;pct:string;funding:string;advances:string;wallets:string;costs:string;pending:string}[]>`select u.name,o.partner,o.pct::text,o.funding::text,o.advances::text,o.wallets::text,(o.fees+o.expenses)::text costs,o.pending::text from investment.opening_summary o join public."User" u on u.id=o.partner where (${admin} or o.partner=${id}) order by o.pct desc,u.name`;
+  return {opening,actor,admin,items,p,people,events,wallets,totals,first,last,end,entries:journals.filter(j=>j.day>=first&&j.day<end)};
  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,timeout:15000});
 }
