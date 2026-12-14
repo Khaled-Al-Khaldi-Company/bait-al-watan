@@ -414,7 +414,12 @@ export default function ProjectDetailsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '1rem' }}>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            {(session?.user as { role?: string } | undefined)?.role === 'ADMIN' && (
+              <Link href={`/dashboard/projects/${id}/lifecycle`} style={{ padding: '0.9rem 1.1rem', borderRadius: '14px', background: '#064e3b', color: '#fff', fontWeight: 700, textDecoration: 'none' }}>
+                البيع والتطوير والبناء
+              </Link>
+            )}
             <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
               <Button variant="outline" style={{ borderRadius: '14px', gap: '0.5rem', fontWeight: 700, height: '3.2rem', padding: '0 1.5rem', background: 'white' }}>
                 <Share2 size={18} /> مشاركة

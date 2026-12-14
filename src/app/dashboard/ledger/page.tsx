@@ -7,7 +7,7 @@ import LedgerForm from './LedgerForm';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LedgerPage() {
+export default async function LedgerPage({ searchParams }: { searchParams: { stageId?: string } }) {
   const session = await getServerSession(authOptions);
   const id = (session?.user as { id?: string } | undefined)?.id;
   if (!id) redirect('/login');
@@ -21,12 +21,16 @@ export default async function LedgerPage() {
       participations: { select: { user: { select: { id: true, name: true } } } },
     },
   });
+  const stage = typeof searchParams.stageId === 'string' ? await prisma.projectStage.findUnique({
+    where: { id: searchParams.stageId },
+    select: { id: true, name: true, kind: true, projectId: true, currency: true },
+  }) : null;
   return (
     <>
       <Sidebar />
       <main dir="rtl" style={{ marginRight: 'var(--sidebar-width, 0px)', padding: 'clamp(1rem, 4vw, 3rem)', paddingBottom: '6rem' }}>
         <h1>دفتر القيود والمحافظ</h1>
-        <LedgerForm projects={projects} />
+        <LedgerForm projects={projects} stage={stage} />
       </main>
     </>
   );
