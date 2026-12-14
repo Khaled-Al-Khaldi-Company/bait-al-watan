@@ -16,25 +16,22 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    console.log('Login attempt start...');
 
     try {
       const res = await signIn('credentials', {
-        email,
+        email: email.trim(),
         password,
         redirect: false,
       });
 
-      console.log('Login response:', res);
 
-      if (res?.ok) {
+      if (res?.ok && !res.error) {
         window.location.href = '/dashboard';
       } else {
-        alert(res?.error === 'CredentialsSignin' ? 'بيانات الدخول غير صحيحة' : 'حدث خطأ: ' + (res?.error || 'Unknown'));
+        alert(res?.error === 'CredentialsSignin' ? 'بيانات الدخول غير صحيحة' : 'تعذر تسجيل الدخول. حاول مرة أخرى.');
       }
-    } catch (err: any) {
-      console.error('Login error:', err);
-      alert('خطأ تقني: ' + err.message);
+    } catch {
+      alert('تعذر الاتصال بالموقع. تحقق من اتصالك وأعد المحاولة.');
     } finally {
       setLoading(false);
     }
@@ -98,22 +95,8 @@ export default function LoginPage() {
 
         <div style={{ marginTop: '2.5rem', textAlign: 'center', fontSize: '0.85rem', opacity: 0.4, fontWeight: 700 }}>
           نظام التعاون العقاري | جميع الحقوق محفوظة 2025
-          <div id="diag-status" style={{ marginTop: '10px', fontSize: '10px', color: '#ef4444' }}>جاري فحص الاتصال...</div>
         </div>
       </Card>
-      <script dangerouslySetInnerHTML={{ __html: `
-        fetch('/api/debug-db').then(r => r.json()).then(data => {
-          const el = document.getElementById('diag-status');
-          if (data.status === 'success') {
-            el.style.color = '#10b981';
-            el.innerText = 'متصل بنجاح (مستخدمين: ' + data.userCount + ')';
-          } else {
-            el.innerText = 'خطأ في الاتصال: ' + data.message;
-          }
-        }).catch(err => {
-          document.getElementById('diag-status').innerText = 'فشل الطلب البرمجي';
-        });
-      `}} />
     </div>
   );
 }
