@@ -13,7 +13,7 @@ export async function GET() {
     const user = session?.user as any;
     const userId = user?.id;
     const role = user?.role;
-    const isAdmin = role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = role === 'ADMIN';
 
     // Filter by user if they are a MEMBER
     const whereClause = isAdmin || role === 'VIEWER' ? {} : { userId };

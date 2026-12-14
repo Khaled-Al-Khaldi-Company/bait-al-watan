@@ -222,6 +222,7 @@ export default function FinancesPage() {
             </div>
             <h1 style={{ fontSize: '2.8rem', fontWeight: 900, color: '#0f172a' }}>الإدارة المالية المركزية 🏦</h1>
             <p style={{ opacity: 0.6, fontSize: '1.1rem', fontWeight: 600 }}>الرؤية الشاملة للسيولة، المحافظ، والعمليات المالية للمجموعة.</p>
+            {role === 'ADMIN' && <Link href="/dashboard/ledger">دفتر القيود والمحافظ</Link>}
           </div>
           <div style={{ display: 'flex', gap: '1rem' }}>
             {!isViewer && (
