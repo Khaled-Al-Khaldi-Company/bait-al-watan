@@ -20,6 +20,7 @@ export default async function Portal({searchParams:q}:{searchParams:Record<strin
  const data=await loadInvestment(q.project,month,quarter);
  if(!data)return <div dir="rtl" className={s.root}><h1>بيت الوطن</h1>لا توجد حصة مرتبطة بحسابك حاليًا. <Link href="/dashboard">العودة</Link></div>;
  const {admin,actor,items,p,events,people,wallets,entries,totals,first,last,end}=data;
+ const openingTotal=(key:'funding'|'advances'|'wallets'|'costs')=>reportMoney(data.opening.reduce((n,o)=>n+BigInt(o[key].replace('.','')),BigInt(0)));
  const url=(t:string,id=p.id)=>'/invest?'+new URLSearchParams({project:id,tab:t,month,period:quarter?'quarter':'month'});
  const base='/dashboard/projects/'+p.id;
  const units=events.filter(e=>e.category==='UNIT'), contracts=events.filter(e=>e.category==='CONTRACT');
@@ -53,10 +54,10 @@ export default async function Portal({searchParams:q}:{searchParams:Record<strin
  {form('NEW','مشروع جديد')}</aside>
  <div className={s.body}>
  <div className={s.switcher}>{items.map(item=><Link key={item.id} href={url(tab,item.id)} aria-current={item.id===p.id?'page':undefined}>{item.label}</Link>)}</div>
- <div className={s.hero}><div><small>{p.city} {p.area?' · '+Number(p.area)+' م²':''}</small><h1>{p.label}</h1><p>{p.name.trim()!==p.label?p.name:'سجل الاستثمار'} · {contracts.some(c=>!c.unit)?'عقد بيع للعقار':received(p)?'تم الاستلام':'متابعة المشروع'}</p></div><div><CalendarDays/><small>{tab==='report'?first+' — '+last:day}</small><strong>{tabs.find(t=>t[0]===tab)?.[1]}</strong></div></div>
+ <div className={s.hero}><div><small>{p.city} {p.area?' · '+Number(p.area)+' م²':''}</small><h1>{p.label}</h1><p>{p.wallet||p.name} · {p.phase==='11'?'المرحلة الحادية عشرة':p.phase} · {contracts.some(c=>!c.unit)?'عقد بيع للعقار':received(p)?'تم الاستلام':p.status==='ALLOCATED'?'تم التخصيص · بانتظار الاستلام':'متابعة المشروع'}</p></div><div><CalendarDays/><small>{tab==='report'?first+' — '+last:day}</small><strong>{tabs.find(t=>t[0]===tab)?.[1]}</strong></div></div>
  {messages[q.status]&&<p role="status">{messages[q.status]}</p>}
  {tab==='home'&&<>
- <div className={s.grid}>{items.map(item=><Link key={item.id} className={s.card} href={url('home',item.id)}><h3>{item.label} <ArrowUpLeft size={16}/></h3><small>{received(item)?'تم الاستلام':item.city}</small>
+ <div className={s.grid}>{items.map(item=><Link key={item.id} className={s.card} href={url('home',item.id)}><h3>{item.label} <ArrowUpLeft size={16}/></h3><small>{received(item)?'تم الاستلام':item.status==='ALLOCATED'?'تم التخصيص فقط':item.city}</small>
  {wallets.filter(w=>w.id===item.id).map(w=><strong key={w.currency}>{money(w.balance,w.currency)}</strong>)}{!wallets.some(w=>w.id===item.id)&&<p>لا توجد محفظة مستقلة بحركات مرحّلة</p>}</Link>)}</div>
  <section><h2>استحقاقات {p.label}</h2>{dueList}<Link href={url('finance')}>خطة التمويل ←</Link></section>
  <section><h2>المهام المفتوحة</h2>{tasks.length?tasks.map((t,i)=><p key={i}>○ {t.title}</p>):<p>لا توجد مهام معلّقة في المراحل الأساسية.</p>}{admin&&<Link href={base}>إدارة المهام والمستندات ←</Link>}</section>
@@ -73,6 +74,13 @@ export default async function Portal({searchParams:q}:{searchParams:Record<strin
  return <div key={c.id}>{history([c])}<p>المحصّل {money(paid,c.currency!)} · المتبقي {money(c.amount!-paid,c.currency!)}</p>{admin&&<Link href={'/dashboard/ledger?stageId='+c.stage}>ترحيل تحصيل للعقد ←</Link>}</div>})}</section></>}
  {tab==='finance'&&<><section><h2>الأقساط لدى الهيئة</h2>{dueList}{form('DUE','جدولة قسط بالجنيه دون ترحيل مالي')}{admin&&<p><Link href={'/dashboard/reports/portfolio?view=obligations&project='+p.id}>التمويل الربع سنوي ومحاكاة الصرف والفائدة ←</Link></p>}</section>
  <section><h2>المحفظة الدفترية</h2>{wallets.filter(w=>w.id===p.id).map(w=><h3 key={w.currency}>{money(w.balance,w.currency)}</h3>)}<p>طلبات التحويل المعلّقة لا تُخصم حتى الترحيل. لا تُجمع أرصدة العملات المختلفة.</p>{admin&&<Link href="/dashboard/ledger">دفتر القيود والتحويلات والعكس ←</Link>}</section></>}
+ {['owners','report'].includes(tab)&&data.opening.length>0&&items.some(a=>a.id===p.id&&a.wallet)&&<section>
+ <h2>ملخص افتتاح الشراكة بالدولار · 14 ديسمبر 2026</h2>
+ <p>يشمل القطع E110 و67 CC و70 CC مجتمعة. لا تضاف هذه الأرصدة إلى حركات الفترة.</p>
+ {admin&&<div className={s.grid}>{[['تمويل الشركاء',openingTotal('funding')],['مقدمات الأراضي',openingTotal('advances')],['أرصدة المحافظ',openingTotal('wallets')],['المصروفات',openingTotal('costs')]].map(([label,n])=><div key={label} className={s.card}>{label}<strong>{n}</strong></div>)}</div>}
+ {data.opening.map(o=><div className={s.row} key={o.partner}><div><h3>{o.name} · {Number(o.pct)}%</h3><small>المقدمات {o.advances} · المحافظ {o.wallets} · المصروفات {o.costs}</small></div><strong>التمويل <bdi>{o.funding} USD</bdi></strong></div>)}
+ {admin&&<p>تتضمن المصروفات تسوية بنكية 480.65 دولار. الرصيد المشترك لمحفظة خالد محسوب مرة واحدة. ملخص إداري وفق العقد والسجل السابق مع بقاء ملاحظات المستندات التاريخية.</p>}
+ </section>}
  {tab==='owners'&&<section><h2>{admin?'حصص الشركاء':'حصتي'} · {p.label}</h2>{p.participations.map(o=><div key={o.userId} className={s.row}><div><h3>{o.user.name}</h3><progress max={100} value={o.percentage||0}/></div><strong>{o.percentage??'—'} %</strong></div>)}{admin&&<p>مجموع النسب {p.participations.reduce((n,o)=>n+(o.percentage||0),0)}% · <Link href={base}>إدارة المشاركة</Link></p>}<h2>القرارات المسجّلة</h2>{history(events.filter(e=>e.category==='DECISION'))}</section>}
  {tab==='report'&&<><div className={s.controls}><form><input type="hidden" name="project" value={p.id}/><input type="hidden" name="tab" value="report"/><input aria-label="شهر التقرير" name="month" type="month" defaultValue={month}/><select name="period" defaultValue={quarter?'quarter':'month'}><option value="month">شهري</option><option value="quarter">ربع سنوي</option></select><button>عرض</button></form><PrintReport/></div>
  <section><h2>كشف الحركة · {p.label}</h2><p>من {first} إلى {last} بتوقيت القاهرة · {day<end?'فترة غير مكتملة':'حسب تاريخ الترحيل'}</p>
