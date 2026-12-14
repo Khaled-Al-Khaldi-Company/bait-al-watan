@@ -16,6 +16,9 @@ export async function GET(request: NextRequest) {
     })),
     stageCount: data.stages.length,
     completedStageCount: data.stages.filter(row => row.status === 'DONE').length,
+    next: data.obligations.filter(o=>o.type.startsWith('AUTHORITY_DUE')).slice(0,1).map(o=>({
+      name:o.project.name, date:o.dueDate.toISOString().slice(0,10), title:o.title,
+    }))[0] ?? null,
     openObligations: data.obligations.length,
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

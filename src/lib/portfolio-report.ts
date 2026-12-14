@@ -33,7 +33,7 @@ export async function getPortfolioReport(projectId?: string) {
       tx.obligation.findMany({
         where: { ...scope, status: { not: 'COMPLETED' } },
         orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
-        select: { id: true, title: true, type: true, dueDate: true, status: true, amount: true, project: { select: { name: true } } },
+        select: { projectId: true, id: true, title: true, type: true, dueDate: true, status: true, amount: true, project: { select: { name: true } } },
       }),
     ]);
     const ids = accounts.map(account => account.id);

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const financial = [
   { title: 'أرصدة المحافظ', text: 'الرصيد المرحّل لكل محفظة وعملة وإجمالي المدين والدائن.', view: 'wallets', Icon: Wallet },
-  { title: 'المستحقات والمتابعة', text: 'رصيد الهيئة في الدفتر ومواعيد الاستحقاقات المفتوحة والمتأخرة.', view: 'obligations', Icon: CalendarDays },
+  { title: 'مركز الالتزامات والسيولة', text: 'رصيد الهيئة في الدفتر ومواعيد الاستحقاقات المفتوحة والمتأخرة.', view: 'obligations', Icon: CalendarDays },
   { title: 'تكاليف المراحل والمتحصلات', text: 'ميزانية مراحل البيع والتطوير والبناء وتكلفتها ومدفوعاتها ومتحصلاتها.', view: 'stages', Icon: Building2 },
 ];
 const historical = [

@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 
       // 5. الالتزامات القادمة
       const dueToAuth = obligations
-        .filter(o => (o.status || '') !== 'COMPLETED')
+        .filter(o => o.status !== 'COMPLETED' && o.type === 'AUTHORITY_DUE')
         .reduce((sum, o) => sum + (o.amount || 0), 0);
 
       // 6. المصاريف الأخرى (خارج بند الهيئة)
@@ -61,6 +61,7 @@ export async function GET(req: NextRequest) {
         name: project.name,
         liquidity,
         paidToAuth,
+        dueEGP: obligations.filter(o => o.status !== 'COMPLETED' && o.type === 'AUTHORITY_DUE_EGP').reduce((s,o)=>s+o.amount,0),
         dueToAuth,
         contributions,
         expenses,
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest) {
       totals: {
         liquidity: totalLiquidityUSD,
         paidToAuthority: totalPaidToAuthorityUSD,
-        dueToAuthority: totalDueToAuthorityUSD,
+        dueToAuthority: totalDueToAuthorityUSD, dueEGP: projectSummaries.reduce((s,p)=>s+p.dueEGP,0),
         contributions: totalContributionsUSD,
         expenses: totalExpensesUSD
       },
