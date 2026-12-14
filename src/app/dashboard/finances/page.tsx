@@ -1,5 +1,7 @@
 'use client';
 
+import PortfolioSnapshot from '@/components/PortfolioSnapshot';
+
 import React, { useState, useEffect } from 'react';
 import { Card, Button } from '@/components/ui';
 import { 
@@ -238,6 +240,8 @@ export default function FinancesPage() {
           </div>
         </header>
 
+      {role === 'ADMIN' && <PortfolioSnapshot />}
+      <h2 style={{ fontSize: '1.1rem', marginBottom: '0.65rem' }}>ملخص سجل الحركات السابق</h2>
       <div className="stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
         <StatCard title="إجمالي مساهمات الشركاء" value={`$${totalContributions.toLocaleString()}`} icon={<Users size={24} />} color="#064e3b" />
         <StatCard 

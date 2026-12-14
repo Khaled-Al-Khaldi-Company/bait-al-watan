@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import Sidebar from '@/components/Sidebar';
+import PortfolioSnapshot from '@/components/PortfolioSnapshot';
 
 export default function AnalyticsDashboard() {
   const { data: session } = useSession();
@@ -21,11 +22,13 @@ export default function AnalyticsDashboard() {
 
   useEffect(() => {
     fetch('/api/analytics')
-      .then(res => res.json())
-      .then(d => {
-        setData(d);
-        setLoading(false);
-      });
+      .then(res => {
+        if (!res.ok) throw new Error('تعذر تحميل السجل السابق');
+        return res.json();
+      })
+      .then(setData)
+      .catch(() => setData(null))
+      .finally(() => setLoading(false));
   }, []);
 
   const format = (val: number) => {
@@ -45,8 +48,8 @@ export default function AnalyticsDashboard() {
       <main className="main-content-layout" style={{ flex: 1, padding: '2.5rem' }}>
         <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3rem' }}>
           <div>
-            <h1 style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0f172a' }}>مركز تحليل السيولة الموحد 📊</h1>
-            <p style={{ opacity: 0.6 }}>رؤية شاملة لكافة التدفقات النقدية والالتزامات عبر جميع المشاريع.</p>
+            <h1 style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0f172a' }}>تحليل السيولة</h1>
+            <p style={{ opacity: 0.6 }}>أرصدة المحافظ المرحّلة ومؤشرات سجل الحركات السابق.</p>
           </div>
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
             <div style={{ display: 'flex', gap: '0.8rem', background: '#f1f5f9', padding: '0.5rem', borderRadius: '18px' }}>
@@ -56,10 +59,14 @@ export default function AnalyticsDashboard() {
             </div>
           </div>
         </header>
+        {(session?.user as { role?: string } | undefined)?.role === 'ADMIN' && <PortfolioSnapshot />}
+        <h2>تحليل سجل الحركات السابق</h2>
+        <p>الريال والجنيه هنا قيم تقديرية للعرض. الرصيد المرحّل يظهر بعملته في الملخص المالي.</p>
+        {!data ? <p role="status">تعذر تحميل مؤشرات سجل الحركات السابق.</p> : <>
 
       {/* Primary Metrics Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
-         <BigStat title="إجمالي السيولة الحالية" value={format(data.totals.liquidity)} icon={<Wallet size={32} />} color="#059669" subtitle="متوفرة في الصناديق" />
+         <BigStat title="السيولة بحسب السجل السابق" value={format(data.totals.liquidity)} icon={<Wallet size={32} />} color="#059669" subtitle="من الحركات المسجلة سابقًا" />
          <BigStat title="إجمالي مساهمات الشركاء" value={format(data.totals.contributions)} icon={<Users size={32} />} color="#064e3b" subtitle="رأس المال المستثمر" />
          <BigStat title="سداد الهيئة (الرسمي)" value={format(data.totals.paidToAuthority)} icon={<Landmark size={32} />} color="#1e40af" subtitle="إجمالي ما تم تحويله" />
          <BigStat title="الالتزامات القادمة" value={format(data.totals.dueToAuthority)} icon={<TrendingDown size={32} />} color="#e11d48" subtitle="أقساط مجدولة لم تدفع" />
@@ -94,9 +101,9 @@ export default function AnalyticsDashboard() {
          {/* Quick Analytics Cards */}
          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             <Card style={{ padding: '2rem', borderRadius: '32px', background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)', color: 'white' }}>
-               <h4 style={{ fontWeight: 800, marginBottom: '1.5rem', opacity: 0.8 }}>معدل استرداد رأس المال</h4>
+               <h4 style={{ fontWeight: 800, marginBottom: '1.5rem', opacity: 0.8 }}>نسبة السداد إلى المساهمات</h4>
                <div style={{ fontSize: '3rem', fontWeight: 900 }}>
-                  {Math.round((data.totals.paidToAuthority / data.totals.contributions) * 100)}%
+                  {data.totals.contributions > 0 ? `${Math.round((data.totals.paidToAuthority / data.totals.contributions) * 100)}%` : '—'}
                </div>
                <p style={{ opacity: 0.6, fontSize: '0.9rem', marginTop: '1rem' }}>نسبة ما تم دفعه رسمياً للهيئة من إجمالي مساهمات الشركاء.</p>
             </Card>
@@ -108,11 +115,12 @@ export default function AnalyticsDashboard() {
                   <div style={{ fontSize: '0.8rem', background: '#f1f5f9', padding: '0.5rem 1rem', borderRadius: '10px' }}>مصاريف إدارية</div>
                </div>
                <div style={{ height: '8px', background: '#f1f5f9', borderRadius: '10px', marginTop: '1.5rem', overflow: 'hidden' }}>
-                  <div style={{ width: `${(data.totals.expenses / data.totals.contributions) * 100}%`, height: '100%', background: '#6366f1' }} />
+                  <div style={{ width: `${data.totals.contributions > 0 ? Math.min(100, Math.max(0, data.totals.expenses / data.totals.contributions * 100)) : 0}%`, height: '100%', background: '#6366f1' }} />
                </div>
             </Card>
          </div>
       </div>
+        </>}
       </main>
     </div>
   );

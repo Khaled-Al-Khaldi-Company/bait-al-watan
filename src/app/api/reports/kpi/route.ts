@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from "@/lib/prisma";
 import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // 1. Collection Rate
@@ -34,7 +37,8 @@ export async function GET(req: NextRequest) {
         amount: { gt: 0 },
         date: { gte: sixMonthsAgo }
       },
-      select: { amount: true, date: true }
+      select: { amount: true, date: true },
+      orderBy: { date: 'asc' }
     });
 
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

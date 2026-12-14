@@ -29,7 +29,8 @@ function amount(value: string, currency: string) {
 export default function ProjectLifecycle({ projectId }: { projectId: string }) {
   const path = `/api/projects/${encodeURIComponent(projectId)}/lifecycle`;
   const [data, setData] = useState<{ name: string; stages: Stage[] } | null>(null);
-  const [kind, setKind] = useState<Kind>('CONSTRUCTION');
+  const [selectedKind, setKind] = useState<Kind | null>(null);
+  const kind = selectedKind ?? data?.stages[0]?.kind ?? 'CONSTRUCTION';
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -88,9 +89,10 @@ export default function ProjectLifecycle({ projectId }: { projectId: string }) {
         <Link href={`/dashboard/projects/${projectId}`}>العودة إلى المشروع</Link>
         <h1>{data?.name ?? 'سجل المشروع'}</h1>
         <p>المراحل والتكاليف والمستندات</p>
+        <p><Link href={{ pathname: '/dashboard/reports/portfolio', query: { view: 'stages', project: projectId } }}>تقرير تكاليف المشروع ومتحصلاته</Link></p>
         <nav aria-label="نوع السجل">
           {(Object.keys(kinds) as Kind[]).map(key => (
-            <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{kinds[key]}</button>
+            <button type="button" key={key} aria-pressed={kind === key} onClick={() => setKind(key)}>{kinds[key]}{data ? ` (${data.stages.filter(stage => stage.kind === key).length})` : ''}</button>
           ))}
         </nav>
       </header>

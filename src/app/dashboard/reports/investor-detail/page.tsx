@@ -54,8 +54,8 @@ export default function InvestorDetailReport() {
               <ChevronLeft size={14} />
               <span style={{ color: '#064e3b', fontWeight: 700 }}>كشف حساب المستثمرين</span>
             </div>
-            <h1 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>كشف حساب المستثمرين التفصيلي 📋</h1>
-            <p style={{ color: '#64748b', marginTop: '0.3rem' }}>عرض تفصيلي لحساب كل مستثمر عبر جميع المشاريع مع إمكانية الفلترة</p>
+            <h1 style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>كشف حساب المستثمرين</h1>
+            <p style={{ color: '#64748b', marginTop: '0.3rem' }}>كشف من سجل الحركات السابق. مبالغ العملات المحوّلة تقديرية عند غياب سعر الصرف الفعلي.</p>
           </div>
           <button onClick={() => window.print()} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#064e3b', color: 'white', border: 'none', borderRadius: '14px', padding: '0.9rem 1.5rem', fontWeight: 700, cursor: 'pointer', fontSize: '1rem' }}>
             <Printer size={18} /> طباعة التقرير
