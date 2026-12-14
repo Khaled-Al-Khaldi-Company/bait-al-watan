@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from "@/lib/prisma";
 import { getServerSession } from 'next-auth';
@@ -7,7 +8,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const isAdmin = user?.role === 'ADMIN' || (user?.name || '').includes('مدير');
+    const isAdmin = user?.role === 'ADMIN';
     
     if (!session || !isAdmin) {
       return NextResponse.json({ error: 'عذراً، هذه الصلاحية للمدراء فقط.' }, { status: 403 });
@@ -18,15 +19,20 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { sourceProjectId, targetProjectId, amount, purpose, date, mirrorPartners, transferType } = body;
     
-    // ... rest of the logic remains the same
-
-    if (!sourceProjectId || !targetProjectId || !amount) {
-      return NextResponse.json({ error: 'بيانات التحويل غير مكتملة' }, { status: 400 });
+    const transferDate = date ? new Date(date) : new Date();
+    const validAmount = (typeof amount === 'number' || typeof amount === 'string')
+      && /^\d+(\.\d{1,2})?$/.test(String(amount));
+    const cents = validAmount ? Math.round(Number(amount) * 100) : 0;
+    if (typeof sourceProjectId !== 'string' || !sourceProjectId
+      || typeof targetProjectId !== 'string' || !targetProjectId
+      || sourceProjectId === targetProjectId || !Number.isSafeInteger(cents)
+      || cents <= 0 || !Number.isFinite(transferDate.getTime())) {
+      return NextResponse.json({ error: 'بيانات التحويل أو المبلغ غير صالحة' }, { status: 400 });
     }
 
-    const absAmount = Math.abs(amount);
+    const absAmount = cents / 100;
     const isVirtual = transferType === 'AUTHORITY_BALANCE';
-    const transferId = `TID-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const transferId = `TID-${randomUUID()}`;
 
     const sourceProject = await prisma.project.findUnique({
       where: { id: sourceProjectId },
@@ -39,18 +45,34 @@ export async function POST(req: NextRequest) {
 
     const sourceName = sourceProject.name;
 
-    // If mirroring partners, we need to fetch them from source
-    let partnerTransfers: any[] = [];
+    const participants = sourceProject.participations
+      .map(participant => ({
+        userId: participant.userId,
+        percentage: participant.percentage || (sourceProject.totalValue > 0
+          ? (participant.shareAmount / sourceProject.totalValue) * 100 : 0),
+      }))
+      .filter(participant => participant.percentage > 0)
+      .sort((left, right) => left.userId.localeCompare(right.userId));
+
+    const partnerTransfers = [];
     if (mirrorPartners) {
-      if (sourceProject && sourceProject.participations.length > 0) {
-        partnerTransfers = sourceProject.participations.map(p => {
-          const pct = p.percentage || (sourceProject.totalValue > 0 ? (p.shareAmount / sourceProject.totalValue) * 100 : 0);
-          return {
-            userId: p.userId,
-            amount: (pct / 100) * absAmount,
-            originalPct: pct
-          };
+      const totalPercentage = participants.reduce((sum, participant) => sum + participant.percentage, 0);
+      if (Math.abs(totalPercentage - 100) > 0.011 || !participants.length) {
+        return NextResponse.json({ error: 'راجع نسب الشركاء. إجمالي التوزيع يجب أن يساوي 100٪.' }, { status: 400 });
+      }
+
+      let cumulativePercentage = 0;
+      let allocatedCents = 0;
+      for (const [index, participant] of participants.entries()) {
+        cumulativePercentage += participant.percentage;
+        const cumulativeCents = index === participants.length - 1
+          ? cents
+          : Math.round(cents * (cumulativePercentage / totalPercentage));
+        partnerTransfers.push({
+          userId: participant.userId,
+          amount: (cumulativeCents - allocatedCents) / 100,
         });
+        allocatedCents = cumulativeCents;
       }
     }
 
@@ -65,7 +87,7 @@ export async function POST(req: NextRequest) {
           officialAmount: isVirtual ? -absAmount : 0,
           type: 'LIQUIDITY_TRANSFER',
           purpose: `[${transferId}] ${isVirtual ? 'نقل رصيد هيئة' : 'تحويل سيولة'} صادر: ${purpose}`,
-          date: date ? new Date(date) : new Date(),
+          date: transferDate,
         }
       });
 
@@ -83,7 +105,7 @@ export async function POST(req: NextRequest) {
               officialAmount: isVirtual ? pt.amount : 0,
               type: isVirtual ? 'AUTHORITY_PAYMENT' : 'MEMBER_CONTRIBUTION',
               purpose: `[${transferId}] ${isVirtual ? 'رصيد هيئة مرحل' : 'سيولة مرحلة'} من ${sourceName}`,
-              date: date ? new Date(date) : new Date(),
+              date: transferDate,
             }
           });
 
@@ -106,7 +128,7 @@ export async function POST(req: NextRequest) {
             officialAmount: isVirtual ? absAmount : 0,
             type: isVirtual ? 'AUTHORITY_PAYMENT' : 'MEMBER_CONTRIBUTION',
             purpose: `[${transferId}] ${isVirtual ? 'رصيد هيئة مرحل' : 'تحويل سيولة واردة'} من ${sourceName}`,
-            date: date ? new Date(date) : new Date(),
+            date: transferDate,
           }
         });
       }
