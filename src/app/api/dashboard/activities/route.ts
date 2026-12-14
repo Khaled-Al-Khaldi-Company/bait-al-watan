@@ -38,10 +38,15 @@ export async function GET(req: NextRequest) {
     ]);
 
     // Format into a unified activity feed for Timeline
+    const entries = (session.user as {role?:string}).role === 'ADMIN' ? await prisma.journalEntry.findMany({
+      where:{kind:{not:'LEGACY'},...(projectId?{OR:[{debit:{projectId}},{credit:{projectId}}]}:{})},
+      orderBy:{postedAt:'desc'},take:20,select:{id:true,description:true,postedAt:true}
+    }) : [];
     const activities = [
+      ...entries.map(e=>({id:'ledger-'+e.id,description:e.description,createdAt:e.postedAt,user:{name:'دفتر القيود'},type:'FINANCE'})),
       ...recentTransactions.map(t => ({
         id: `tx-${t.id}`,
-        description: `${t.type === 'MEMBER_CONTRIBUTION' ? 'إيداع نقدي:' : 'عملية صرف:'} ${t.purpose}`,
+        description: `سجل سابق · ${t.type === 'MEMBER_CONTRIBUTION' ? 'إيداع نقدي:' : 'عملية صرف:'} ${t.purpose}`,
         createdAt: t.date,
         user: { name: t.user.name },
         type: 'FINANCE'

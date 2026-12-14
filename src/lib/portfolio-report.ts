@@ -14,7 +14,7 @@ export async function getPortfolioReport(projectId?: string) {
     const scope = selected ? { projectId: selected.id } : {};
     const [accounts, stages, obligations] = await Promise.all([
       tx.ledgerAccount.findMany({
-        where: { ...scope, code: { in: ['WALLET', 'AUTHORITY_PAYABLE'] } },
+        where: { ...scope, code: { in: ['WALLET', 'AUTHORITY_PAYABLE','PROPERTY_COST','PROJECT_EXPENSE'] } },
         select: { id: true, code: true, currency: true, projectId: true, project: { select: { name: true } } },
         orderBy: [{ project: { name: 'asc' } }, { currency: 'asc' }],
       }),
@@ -56,6 +56,8 @@ export async function getPortfolioReport(projectId?: string) {
     const totals = Array.from(new Set(activeAccounts.map(account => account.currency))).sort().map(currency => ({
       currency,
       wallet: sum(wallets.filter(row => row.currency === currency).map(row => row.balance)),
+      cost: sum(activeAccounts.filter(a=>a.currency===currency&&a.code==='PROPERTY_COST').map(a=>a.balance)),
+      expense: sum(activeAccounts.filter(a=>a.currency===currency&&a.code==='PROJECT_EXPENSE').map(a=>a.balance)),
       payable: sum(payables.filter(row => row.currency === currency).map(row => -row.balance)),
     }));
     return {
