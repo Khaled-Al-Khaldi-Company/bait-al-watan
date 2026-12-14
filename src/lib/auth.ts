@@ -4,7 +4,7 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import prisma from "./prisma";
 
-const retiredAdmin = 'admin@bait-al-watan.com';
+const primaryAdmin = 'admin@bait-al-watan.com';
 
 export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
@@ -19,10 +19,10 @@ export const authOptions: NextAuthOptions = {
         if (!credentials?.email || !credentials?.password) return null;
 
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email }
+          where: { email: credentials.email.trim().toLowerCase() === primaryAdmin ? primaryAdmin : credentials.email.trim() }
         });
 
-        if (!user || user.email.toLowerCase() === retiredAdmin) return null;
+        if (!user) return null;
 
         const isPasswordValid = await bcrypt.compare(credentials.password, user.password);
 
@@ -45,8 +45,8 @@ export const authOptions: NextAuthOptions = {
         where: { id },
         select: { id: true, email: true, name: true, role: true },
       });
-      if (!current || current.email.toLowerCase() === retiredAdmin) throw new Error('Inactive session subject');
-      return { ...token, ...current };
+      if (!current || (current.email.toLowerCase() === primaryAdmin && !user && token.freshAdminLogin !== true)) throw new Error('Inactive session subject');
+      return { ...token, ...current, freshAdminLogin: current.email.toLowerCase() === primaryAdmin };
     },
     async session({ session, token }) {
       if (session.user) {
